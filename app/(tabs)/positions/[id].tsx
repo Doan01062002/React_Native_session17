@@ -1,27 +1,25 @@
-import { getPositionByIdApi } from "@/apis/position.api";
-import { useAppDispatch, useAppSelector } from "@/hooks/useRedux";
+import { fetchPositionById } from "@/apis/position.api";
+import { useQuery } from "@tanstack/react-query";
 import { useLocalSearchParams } from "expo-router";
-import React, { useEffect } from "react";
-import {
-    ActivityIndicator,
-    ScrollView,
-    StyleSheet,
-    Text,
-    View,
-} from "react-native";
+import React from "react";
+import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from "react-native";
 
 export default function PositionDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const positionId = Number(id);
-  const dispatch = useAppDispatch();
 
-  const { current, currentStatus } = useAppSelector((s) => s.position as any);
+  const { data: current, isLoading } = useQuery({
+    queryKey: ["positions", positionId],
+    queryFn: () => fetchPositionById(positionId),
+    enabled: !Number.isNaN(positionId),
+  });
 
-  useEffect(() => {
-    if (!Number.isNaN(positionId)) dispatch(getPositionByIdApi(positionId));
-  }, [dispatch, positionId]);
+  // Giải thích:
+  // - queryKey: ['positions', id] giúp cache phân biệt giữa các position khác nhau
+  // - enabled: nếu positionId không hợp lệ (NaN) thì query sẽ không chạy
+  // - useQuery trả về { data, isLoading, error, ... }
 
-  if (currentStatus === "PENDING") return <ActivityIndicator size="large" />;
+  if (isLoading) return <ActivityIndicator size="large" />;
   if (!current) return <Text style={styles.errorText}>Không tìm thấy vị trí.</Text>;
 
   const isActive = current.positionStatus === "ACTIVE";

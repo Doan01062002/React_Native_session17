@@ -1,30 +1,36 @@
-import { getAllPosition } from "@/apis/position.api";
-import { useAppDispatch, useAppSelector } from "@/hooks/useRedux";
+import { deletePositionApi, fetchPositions } from "@/apis/position.api";
+import { useAppDispatch } from "@/hooks/useRedux";
 import { Ionicons } from "@expo/vector-icons";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Stack, useRouter } from "expo-router";
-import React, { useEffect } from "react";
+import React from "react";
 import {
-    ActivityIndicator,
-    Alert,
-    FlatList,
-    StyleSheet,
-    Switch,
-    Text,
-    TouchableOpacity,
-    View,
+  ActivityIndicator,
+  Alert,
+  FlatList,
+  StyleSheet,
+  Switch,
+  Text,
+  TouchableOpacity,
+  View,
 } from "react-native";
 import { usePositions } from "../../../hooks/usePositions";
 import { Position } from "../../../types";
+// LƯU Ý:
+// - useQuery dùng để fetch dữ liệu (read) và cache tự động.
+// - useMutation dùng cho các thao tác ghi (create/update/delete). Sau khi
+//   mutation thành công thường gọi queryClient.invalidateQueries(...) để
+//   refresh lại dữ liệu liên quan (ở đây là 'positions').
 
 export default function PositionListScreen() {
-  // Lấy dữ liệu từ Store
-  const { data, error, status } = useAppSelector((state) => state.position);
   const dispatch = useAppDispatch();
+  const queryClient = useQueryClient();
 
-  // Bắn dispatch để cho store biết là mình cần làm gì
-  useEffect(() => {
-    dispatch(getAllPosition());
-  }, [dispatch]);
+  // Fetch positions with react-query
+  const { data = [], isLoading, error } = useQuery({
+    queryKey: ["positions"],
+    queryFn: fetchPositions,
+  });
 
   const router = useRouter();
   const {
@@ -35,12 +41,20 @@ export default function PositionListScreen() {
     togglePositionStatus,
   } = usePositions();
 
+  // mutation for delete (also invalidates positions)
+  const deleteMutation = useMutation({
+    mutationFn: (id: number) => deletePositionApi(id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["positions"] });
+    },
+  });
+
   
 
   const handleDeletePress = (id: number) => {
     Alert.alert("Xóa vị trí", "Bạn có chắc chắn muốn xóa vị trí này?", [
       { text: "Hủy", style: "cancel" },
-      { text: "Xóa", onPress: () => deletePosition(id), style: "destructive" },
+      { text: "Xóa", onPress: () => deleteMutation.mutate(id), style: "destructive" },
     ]);
   };
 
@@ -93,7 +107,7 @@ export default function PositionListScreen() {
     );
   };
 
-  if (loading) {
+  if (isLoading) {
     return <ActivityIndicator size="large" style={{ flex: 1 }} />;
   }
 
